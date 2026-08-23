@@ -2,12 +2,12 @@
 
 namespace Zhylon\CaptchaPhp;
 
-class CaptchaClient
+readonly class CaptchaClient
 {
     public function __construct(
-        private readonly string $secretKey,
-        private readonly string $verifyUrl = 'https://captcha.zhylon.net/captcha/siteverify',
-        private readonly int $timeout = 5,
+        private string $secretKey,
+        private string $verifyUrl = 'https://captcha.zhylon.net/captcha/siteverify',
+        private int $timeout = 5,
     ) {}
 
     public function verify(?string $token): CaptchaResult
