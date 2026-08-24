@@ -6,7 +6,7 @@ readonly class CaptchaClient
 {
     public function __construct(
         private string $secretKey,
-        private string $verifyUrl = 'https://captcha.zhylon.net/captcha/siteverify',
+        public string $verifyUrl = 'https://captcha.zhylon.net/captcha/siteverify',
         private int $timeout = 5,
     ) {}
 
