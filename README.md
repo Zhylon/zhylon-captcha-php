@@ -126,7 +126,9 @@ Version 1.1 cannot proxy widget 3.x. If you call `CaptchaProxy` yourself, pass `
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for how to report a vulnerability, and note:
+Please review [our security policy](SECURITY.md) on how to report security vulnerabilities — in short: use GitHub's private vulnerability reporting or mail [security@zhylon.net](mailto:security@zhylon.net), not the issue tracker.
+
+ Please also note:
 
 - Keep the secret key on your server, e.g. in an environment variable. Only the site key belongs in your HTML.
 - `$result->message` can contain technical details such as curl errors. Log it, but do not show it to visitors.
