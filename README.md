@@ -19,7 +19,7 @@ use Zhylon\CaptchaPhp\CaptchaClient;
 
 $client = new CaptchaClient(secretKey: 'your-secret-key');
 
-$result = $client->verify($_POST['captcha_token'] ?? null);
+$result = $client->verify($_POST['pow_captcha_token'] ?? null);
 
 if (! $result->success) {
     // $result->reason is one of: invalid_token, config_error, network_error
@@ -56,21 +56,29 @@ Note: `CaptchaProxy::verify()` forwards the proof-of-work `captcha/verify` call 
 use Zhylon\CaptchaPhp\CaptchaClient;
 use Zhylon\CaptchaPhp\CaptchaProxy;
 
-$client = new CaptchaClient(secretKey: 'your-secret-key');
-$proxy = CaptchaProxy::forClient($client);
+$proxy = CaptchaProxy::forClient(new CaptchaClient(secretKey: 'your-secret-key'));
 
-Route::get('captcha/challenge', function () use ($proxy) {
-    $response = $proxy->challenge(['sitekey' => request()->get('sitekey')]);
+$headers = [
+    'Origin'     => $_SERVER['HTTP_ORIGIN'] ?? null,
+    'Referer'    => $_SERVER['HTTP_REFERER'] ?? null,
+    'User-Agent' => $_SERVER['HTTP_USER_AGENT'] ?? null,
+];
 
-    return response()->json($response->body, $response->status);
-});
+// GET /captcha/challenge
+$response = $proxy->challenge(array_intersect_key($_GET, array_flip(['sitekey', 'v'])), $headers);
 
-Route::post('captcha/verify', function () use ($proxy) {
-    $response = $proxy->verify(request()->only(['nonce', 'solve_ms', 'token']));
+// POST /captcha/verify (the widget sends JSON, so $_POST is empty)
+$response = $proxy->verify((array) json_decode(file_get_contents('php://input'), true), $headers);
 
-    return response()->json($response->body, $response->status);
-});
+// In both cases: relay the answer
+http_response_code($response->status);
+header('Content-Type: application/json');
+echo json_encode($response->body);
 ```
+
+Point the widget at your routes with `data-endpoint="/captcha"`.
+
+**Forwarded headers:** only `Origin`, `Referer` and `User-Agent` are passed on, everything else is ignored. `Origin` or `Referer` is required if the site has allowed domains, otherwise the API answers `403 Domain not allowed`. `User-Agent` is used for the browser and OS statistics. The visitor's IP address is not forwarded.
 
 ### `CaptchaProxy`
 
@@ -81,7 +89,11 @@ Route::post('captcha/verify', function () use ($proxy) {
 
 Use `CaptchaProxy::forClient($client)` to derive `baseUrl` automatically from an existing `CaptchaClient`'s `verifyUrl`.
 
-On an upstream failure (unreachable host, non-2xx response, or invalid JSON), `challenge()`/`verify()` return a `CaptchaProxyResponse` with `status = 502` and a body of `['error' => '...']` instead of throwing.
+4xx answers of the API that carry an `error` are relayed unchanged, including status and `retry_after`, because the widget reacts to them. On any other upstream failure (unreachable host, other non-2xx response, or invalid JSON), `challenge()`/`verify()` return a `CaptchaProxyResponse` with `status = 502` and a body of `['error' => '...']` instead of throwing.
+
+### Upgrading from 1.1
+
+Version 1.1 cannot proxy widget 3.x. If you call `CaptchaProxy` yourself, pass `v` to `challenge()`, the complete JSON body to `verify()`, and the visitor's headers to both, as shown above. 4xx answers now keep their status instead of becoming a 502.
 
 ## Testing
 

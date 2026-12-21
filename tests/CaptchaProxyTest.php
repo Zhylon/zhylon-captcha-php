@@ -122,3 +122,40 @@ it('returns a clean error when the upstream response is not valid json', functio
     expect($response->status)->toBe(502)
         ->and($response->body)->toBe(['error' => 'upstream_invalid_response']);
 });
+
+it('forwards only the allowed visitor headers', function () {
+    $captured = null;
+    $transport = function (string $method, string $url, array $params, int $timeout, array $headers) use (&$captured) {
+        $captured = $headers;
+
+        return ['status' => 200, 'body' => '{}', 'errno' => 0];
+    };
+
+    (new CaptchaProxy(transport: $transport))->challenge([], [
+        'origin'          => 'https://example.com',
+        'Referer'         => null,
+        'User-Agent'      => "Evil\r\nX-Injected: 1",
+        'Cookie'          => 'session=secret',
+        'X-Forwarded-For' => '203.0.113.1',
+    ]);
+
+    expect($captured)->toBe(['Origin' => 'https://example.com']);
+});
+
+it('relays api errors the widget reacts to', function (int $status, array $body) {
+    $proxy = new CaptchaProxy(transport: fn () => ['status' => $status, 'body' => json_encode($body), 'errno' => 0]);
+
+    $response = $proxy->challenge();
+
+    expect($response->status)->toBe($status)
+        ->and($response->body)->toBe($body);
+})->with([
+    'domain'     => [403, ['error' => 'Domain not allowed']],
+    'rate limit' => [429, ['error' => 'rate_limited', 'retry_after' => 3600]],
+]);
+
+it('does not relay a 4xx answer that is not from the api', function () {
+    $proxy = new CaptchaProxy(transport: fn () => ['status' => 403, 'body' => '<html>', 'errno' => 0]);
+
+    expect($proxy->challenge()->body)->toBe(['error' => 'upstream_http_403']);
+});
