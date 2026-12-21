@@ -12,7 +12,7 @@ Framework-agnostic and without dependencies. For Laravel use
 
 ## Requirements
 
-- PHP 8.2+ with `ext-curl` and `ext-json`
+- PHP 8.3+ with `ext-curl` and `ext-json`
 - A site key and secret key from the [Zhylon Captcha dashboard](https://captcha.zhylon.net/dashboard)
 
 ## Installation

@@ -17,6 +17,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/), versioni
 - `SECURITY.md` and this changelog.
 
 ### Changed
+- Requires PHP 8.3 or newer. PHP 8.2 reaches its end of life on 2026-12-31; projects on 8.2 stay on 1.1.
 - 4xx answers of the API that carry an `error` keep their status and body (e.g. 429 `rate_limited`
   with `retry_after`), because the widget reacts to them. Before, they became a 502
   `upstream_http_<status>`. Other upstream failures are still a 502.
