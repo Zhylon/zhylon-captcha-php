@@ -1,10 +1,19 @@
-# captcha-php
+[![Zhylon Captcha PHP][zhylon-captcha-php-image]][zhylon-captcha-php-edit-link]
 
-[![Latest Stable Version](http://poser.pugx.org/zhylon/captcha-php/v)](https://packagist.org/packages/zhylon/captcha-php)
-[![Tests](https://github.com/Zhylon/zhylon-captcha-php/actions/workflows/tests.yml/badge.svg)](https://github.com/Zhylon/zhylon-captcha-php/actions/workflows/tests.yml)
-[![License](http://poser.pugx.org/zhylon/captcha-php/license)](https://packagist.org/packages/zhylon/captcha-php)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/zhylon/captcha-php.svg?style=flat-square)](https://packagist.org/packages/zhylon/captcha-php)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Zhylon/zhylon-captcha-php/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/Zhylon/zhylon-captcha-php/actions/workflows/tests.yml)
+[![PHP Version](https://img.shields.io/packagist/dependency-v/zhylon/captcha-php/php?style=flat-square)](https://packagist.org/packages/zhylon/captcha-php)
+[![MIT Licensed](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE)
+[![Total Downloads](https://img.shields.io/packagist/dt/zhylon/captcha-php.svg?style=flat-square)](https://packagist.org/packages/zhylon/captcha-php)
 
 PHP client for server-side verification of [Zhylon Captcha](https://captcha.zhylon.net) tokens.
+Framework-agnostic and without dependencies. For Laravel use
+[`zhylon/captcha-laravel`](https://github.com/Zhylon/zhylon-captcha-laravel), which builds on this package.
+
+## Requirements
+
+- PHP 8.2+ with `ext-curl` and `ext-json`
+- A site key and secret key from the [Zhylon Captcha dashboard](https://captcha.zhylon.net/dashboard)
 
 ## Installation
 
@@ -13,6 +22,22 @@ composer require zhylon/captcha-php
 ```
 
 ## Usage
+
+### 1. Add the widget to your form
+
+```html
+<script src="https://captcha.zhylon.net/captcha/widget.js" defer></script>
+
+<form method="post">
+    <div class="pow-captcha" data-sitekey="your-site-key"></div>
+    <button type="submit">Send</button>
+</form>
+```
+
+Once solved, the widget adds the hidden field `pow_captcha_token` to the form. Widget 3.x needs
+HTTPS (or `localhost`).
+
+### 2. Check the token on your server
 
 ```php
 use Zhylon\CaptchaPhp\CaptchaClient;
@@ -24,15 +49,19 @@ $result = $client->verify($_POST['pow_captcha_token'] ?? null);
 if (! $result->success) {
     // $result->reason is one of: invalid_token, config_error, network_error
     // $result->message contains a human-readable explanation
-    abort(403, $result->message);
+    http_response_code($result->isTechnicalFailure() ? 502 : 403);
+    exit('Captcha check failed.');
 }
 ```
+
+A token can be checked successfully only once and expires after a short time. If the API cannot be
+reached, `success` is `false`, so the check fails closed.
 
 ### `CaptchaClient`
 
 | Parameter   | Type     | Default                                         | Description                    |
 |-------------|----------|-------------------------------------------------|--------------------------------|
-| `secretKey` | `string` | —                                               | Your Zhylon Captcha secret key |
+| `secretKey` | `string` | —                                               | Secret key of the site, or an API key (`zck_…`) |
 | `verifyUrl` | `string` | `https://captcha.zhylon.net/captcha/siteverify` | Verification endpoint          |
 | `timeout`   | `int`    | `5`                                             | Request timeout in seconds     |
 
@@ -76,7 +105,7 @@ header('Content-Type: application/json');
 echo json_encode($response->body);
 ```
 
-Point the widget at your routes with `data-endpoint="/captcha"`.
+Point the widget at your routes with `data-endpoint="/captcha"`. The script itself still comes from `captcha.zhylon.net`. To serve it from your domain too, download it from <https://captcha.zhylon.net/captcha/download>.
 
 **Forwarded headers:** only `Origin`, `Referer` and `User-Agent` are passed on, everything else is ignored. `Origin` or `Referer` is required if the site has allowed domains, otherwise the API answers `403 Domain not allowed`. `User-Agent` is used for the browser and OS statistics. The visitor's IP address is not forwarded.
 
@@ -95,6 +124,17 @@ Use `CaptchaProxy::forClient($client)` to derive `baseUrl` automatically from an
 
 Version 1.1 cannot proxy widget 3.x. If you call `CaptchaProxy` yourself, pass `v` to `challenge()`, the complete JSON body to `verify()`, and the visitor's headers to both, as shown above. 4xx answers now keep their status instead of becoming a 502.
 
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability, and note:
+
+- Keep the secret key on your server, e.g. in an environment variable. Only the site key belongs in your HTML.
+- `$result->message` can contain technical details such as curl errors. Log it, but do not show it to visitors.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## Testing
 
 ```bash
@@ -103,4 +143,8 @@ composer test
 
 ## License
 
-The MIT License (MIT). See [LICENSE](LICENSE) for more information.
+MIT — see [LICENSE](LICENSE).
+
+
+[zhylon-captcha-php-image]: https://socialify.git.ci/Zhylon/zhylon-captcha-php/image?description=1&font=Raleway&issues=1&language=1&owner=1&pattern=Charlie%20Brown&pulls=1&stargazers=1&theme=Light
+[zhylon-captcha-php-edit-link]: https://socialify.git.ci/Zhylon/zhylon-captcha-php?description=1&font=Raleway&issues=1&language=1&owner=1&pattern=Charlie%20Brown&pulls=1&stargazers=1&theme=Light
